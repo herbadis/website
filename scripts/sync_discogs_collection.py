@@ -8,7 +8,9 @@ import datetime as dt
 import getpass
 import html
 import json
+import os
 import re
+import ssl
 import sys
 import time
 import urllib.error
@@ -65,14 +67,28 @@ def parse_args() -> argparse.Namespace:
     return parser.parse_args()
 
 
-def request_json(url: str, user_agent: str, token: str | None) -> dict:
+def discogs_ssl_context() -> ssl.SSLContext:
+    context = ssl.create_default_context()
+    # Some Homebrew installs have an empty trust store even when macOS has a CA bundle.
+    if (
+        sys.platform == "darwin"
+        and not context.cert_store_stats()["x509_ca"]
+        and "SSL_CERT_FILE" not in os.environ
+        and "SSL_CERT_DIR" not in os.environ
+        and os.path.isfile("/etc/ssl/cert.pem")
+    ):
+        context.load_verify_locations(cafile="/etc/ssl/cert.pem")
+    return context
+
+
+def request_json(url: str, user_agent: str, token: str | None, context: ssl.SSLContext) -> dict:
     headers = {"User-Agent": user_agent}
     if token:
         headers["Authorization"] = f"Discogs token={token}"
 
     request = urllib.request.Request(url, headers=headers)
     try:
-        with urllib.request.urlopen(request, timeout=30) as response:
+        with urllib.request.urlopen(request, timeout=30, context=context) as response:
             return json.loads(response.read().decode("utf-8"))
     except urllib.error.HTTPError as exc:
         body = exc.read().decode("utf-8", errors="replace")
@@ -82,6 +98,11 @@ def request_json(url: str, user_agent: str, token: str | None) -> dict:
             ) from exc
         raise RuntimeError(f"Discogs API error {exc.code}: {body}") from exc
     except urllib.error.URLError as exc:
+        if isinstance(exc.reason, ssl.SSLCertVerificationError):
+            raise RuntimeError(
+                "Could not verify the Discogs TLS certificate. Check your Python CA "
+                "bundle or set SSL_CERT_FILE to a trusted CA bundle."
+            ) from exc
         raise RuntimeError(f"Network error: {exc}") from exc
 
 
@@ -96,6 +117,7 @@ def fetch_collection_releases(
     releases: list[dict] = []
     page = 1
     total_pages = 1
+    context = discogs_ssl_context()
 
     while page <= total_pages:
         query = urllib.parse.urlencode({"per_page": per_page, "page": page})
@@ -103,7 +125,7 @@ def fetch_collection_releases(
             f"/users/{urllib.parse.quote(username)}/collection/folders/"
             f"{folder_id}/releases?{query}"
         )
-        payload = request_json(f"{API_BASE}{path}", user_agent=user_agent, token=token)
+        payload = request_json(f"{API_BASE}{path}", user_agent=user_agent, token=token, context=context)
         releases.extend(payload.get("releases", []))
         pagination = payload.get("pagination", {})
         total_pages = int(pagination.get("pages", 1))
