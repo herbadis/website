@@ -1,38 +1,28 @@
-# website
-Personal website.
+# Herb Adis
 
-## Discogs Collection Sync
+Two static pages, no build step. Preview from the repo root with
+`python3 -m http.server 8000 --bind 127.0.0.1`, then visit
+[localhost](http://127.0.0.1:8000/).
 
-Generate `recordList.html` from your Discogs collection:
+## Refresh the record list
 
-```bash
-python3 scripts/sync_discogs_collection.py \
-  --username YOUR_DISCOGS_USERNAME \
-  --token YOUR_DISCOGS_TOKEN \
-  --folder-id 0 \
-  --output recordList.html
+Run from the repo root and enter the Discogs token at the hidden prompt.
+
+```sh
+python3 scripts/sync_discogs_collection.py --username oldgodnewgod --token
 ```
 
-Notes:
-- `--folder-id 0` is Discogs' "All" collection folder.
-- `--token` is your Discogs personal access token from Discogs account settings.
-- The script sends `Authorization: Discogs token=...` and paginates through your collection.
+The script defaults to folder 0 (all records). It regenerates `recordList.html`
+with the local sync date. Edit the generator for markup changes and
+`css/records.css` for styling. For offline use, pass `--input-json FILE`
+instead of `--token` and use `--output preview.html` to keep the current export.
 
-Demo without API credentials:
+## Publish manually to S3
 
-```bash
-python3 scripts/sync_discogs_collection.py \
-  --input-json scripts/discogs_sample_collection.json \
-  --username demo-user \
-  --output recordList.discogs-demo.html
-```
+Upload the contents of `assets/` and `css/` under the same paths in
+`www.herbadis.com`, then upload `index.html` and `recordList.html` at the root.
+Skip hidden files, scripts, credentials, and the Git directory.
+Verify the homepage and record links before removing obsolete objects.
 
-## Upload To S3 (Manual)
-
-After generating `recordList.html`, upload these from the repo root to your S3 bucket:
-
-- `index.html`
-- `recordList.html`
-- `css/`
-- `assets/`
-- `js/` (if you add JS files later)
+For later collection updates alone, upload just the regenerated
+`recordList.html`. The site never runs Python or contacts the Discogs API.

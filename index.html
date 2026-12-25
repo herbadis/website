@@ -1,57 +1,35 @@
-<!DOCTYPE html>
-
+<!doctype html>
 <html lang="en">
 <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>Herb Adis</title>
-    <meta name="author" content="Herb Adis" />
-    <meta name="description" content="Herb Adis" />
-    <meta name="keywords" content="Herb Adis, HerbAdis, Herb, Adis" />
-    <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <meta charset="utf-8" />
-
-    <link rel="stylesheet" type="text/css" href="css/normalize.css" media="screen" />
-    <link rel="stylesheet" type="text/css" href="css/index.css" media="screen" />
-    <link rel="stylesheet" type="text/css" href="css/textFader.css" media="screen" />
+    <meta name="description" content="Herb Adis. Contact, social links and record collection.">
+    <link rel="preload" href="assets/fonts/HelveticaNeueLTPro-UltLtEx.otf" as="font" type="font/otf" crossorigin>
+    <link rel="icon" href="assets/images/icons/recordList64.png">
+    <link rel="stylesheet" href="css/index.css">
 </head>
 <body>
-    <div id="interior">
-        <div id="textFader">
-            <h1>Herb Adis</h1>
-        </div>
-
-        <div class="picture">
-            <img src="assets/images/photos/herbAdis.jpeg" alt="Portrait of Herb Adis" />
-        </div>
-        
-        <div>
-            <a id="headline" href="mailto:herbjadis@gmail.com">herbjadis@gmail.com</a>
-        </div>
-
-        <ul id="socialMedia">
-            <li>
-                <a href="http://www.linkedin.com/pub/herb-adis/73/a37/9a5" target="_blank" rel="noopener noreferrer" aria-label="LinkedIn profile">
-                    <img id="linkedin" src="assets/images/icons/linkedinWhite64.png" alt="LinkedIn" />
-                </a>
-            </li>
-            <li>
-                <a href="https://www.youtube.com/user/OldGodNewGod" target="_blank" rel="noopener noreferrer" aria-label="YouTube channel">
-                    <img id="youtube" src="assets/images/icons/youtube2White64.png" alt="YouTube" />
-                </a>
-            </li>
-            <li>
-                <a href="recordList.html" aria-label="Record list">
-                    <img id="recordList" src="assets/images/icons/recordList64.png" alt="Record list" />
-                </a>
-            </li>
-        </ul>
-
-    </div>
-
-    <video id="videoBackgroundContainer" autoplay muted playsinline loop poster="assets/images/photos/videoPoster.png">
-        <source src="assets/videos/real.mp4"  type="video/mp4"/>
-        <source src="assets/videos/real.webm" type="video/webm"/>
-        <source src="assets/videos/real.ogv"  type="video/ogg"/>
-        Your browser does not support the video tag.
+    <video aria-hidden="true" autoplay muted playsinline loop preload="none">
+        <source src="assets/videos/real.mp4" type="video/mp4"
+                media="(min-width: 769px) and (prefers-reduced-motion: no-preference)">
     </video>
+    <main>
+        <h1>Herb Adis</h1>
+        <img class="portrait" src="assets/images/photos/herbAdis.jpeg" alt="Portrait of Herb Adis"
+             width="500" height="500" loading="lazy">
+        <a class="email" href="mailto:herbjadis@gmail.com">herbjadis@gmail.com</a>
+        <nav aria-label="Links">
+            <a href="https://www.linkedin.com/pub/herb-adis/73/a37/9a5" target="_blank" rel="noopener noreferrer">
+                <img src="assets/images/icons/linkedinWhite64.png" alt="LinkedIn">
+            </a>
+            <a href="https://www.youtube.com/user/OldGodNewGod" target="_blank" rel="noopener noreferrer">
+                <img src="assets/images/icons/youtube2White64.png" alt="YouTube">
+            </a>
+            <a href="recordList.html">
+                <img src="assets/images/icons/recordList64.png" alt="Record list">
+            </a>
+        </nav>
+    </main>
 </body>
 </html>

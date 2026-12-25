@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import argparse
 import datetime as dt
+import getpass
 import html
 import json
 import re
@@ -31,7 +32,7 @@ def parse_args() -> argparse.Namespace:
         default=0,
         help="Discogs collection folder id (0 is the All folder)",
     )
-    parser.add_argument("--token", help="Discogs personal access token")
+    parser.add_argument("--token", nargs="?", const="", help="Prompt for a Discogs token or use the supplied value")
     parser.add_argument(
         "--user-agent",
         default=DEFAULT_USER_AGENT,
@@ -242,188 +243,67 @@ def list_line(item: dict) -> str:
     return " / ".join(parts)
 
 
-def render_html(username: str, folder_id: int, releases: list[dict]) -> str:
-    normalized = [normalize_release(release) for release in releases]
-    buckets: dict[str, list[dict]] = defaultdict(list)
-    for item in normalized:
-        buckets[item["bucket"]].append(item)
-
-    for key in buckets:
-        buckets[key].sort(key=lambda item: (item["artist"].casefold(), item["title"].casefold()))
-
-    synced = dt.datetime.now().strftime("%B %d, %Y %H:%M")
-    total = len(normalized)
-
-    list_html: list[str] = []
-    list_html.append('<li class="section-heading"><strong>Discogs Collection Sync</strong></li>')
-    list_html.append(f'<li class="meta">User: {html.escape(username)}</li>')
-    list_html.append(f'<li class="meta">Synced: {html.escape(synced)}</li>')
-    list_html.append(f'<li class="meta">Total Records: {total}</li>')
-    list_html.append('<li class="spacer" aria-hidden="true"></li>')
-    list_html.append('<li class="divider" role="separator" aria-hidden="true"></li>')
+def render_html(synced: str, groups: dict[str, list[tuple[str, str | None]]]) -> str:
+    links = []
+    sections = []
+    total = sum(len(rows) for rows in groups.values())
 
     for bucket in BUCKET_ORDER:
-        items = buckets.get(bucket)
-        if not items:
+        rows = groups.get(bucket)
+        if not rows:
             continue
-        list_html.append('<li class="spacer" aria-hidden="true"></li>')
-        list_html.append(f'<li class="section-heading"><strong>{html.escape(bucket)}</strong></li>')
-        list_html.append(f'<li class="meta">{len(items)} release(s)</li>')
-        list_html.append('<li class="spacer" aria-hidden="true"></li>')
-        for item in items:
-            line = html.escape(list_line(item))
-            if item.get("discogs_url"):
-                url = html.escape(item["discogs_url"], quote=True)
-                list_html.append(
-                    f'<li class="record-item"><a href="{url}" target="_blank" rel="noopener noreferrer">{line}</a></li>'
-                )
+        anchor = bucket.lower().replace('"', '-inch')
+        label = html.escape(bucket)
+        links.append(f'<a href="#{anchor}">{label}</a>')
+        count = f"{len(rows)} {'release' if len(rows) == 1 else 'releases'}"
+        sections.extend([
+            f'<section id="{anchor}" tabindex="-1">',
+            f'  <h2>{label} <small>{count}</small> <a href="#formats">Formats</a> '
+            '<a href="#top" aria-label="Return to top">&uarr; Top</a></h2>',
+            '  <ul>',
+        ])
+        for text, url in rows:
+            line = html.escape(text)
+            if url:
+                line = f'<a href="{html.escape(url, quote=True)}" target="_blank" rel="noopener noreferrer">{line}</a>'
             else:
-                list_html.append(f'<li class="record-item">{line}</li>')
+                line = f'<span>{line}</span>'
+            sections.append(f'    <li>{line}</li>')
+        sections.extend(['  </ul>', '</section>'])
 
-    list_body = "\n".join(f"            {row}" for row in list_html)
-
-    return f"""<!DOCTYPE html>
+    content = "\n".join(sections)
+    return f"""<!doctype html>
 <html lang="en">
 <head>
-<meta charset="utf-8" />
-<meta name="viewport" content="width=device-width, initial-scale=1" />
-<title>Record List</title>
-<style>
-:root {{
-  --bg: #17171a;
-  --panel: rgba(36, 36, 41, 0.92);
-  --text: #ffffff;
-  --muted: #c5c5cc;
-  --accent: #00d9d9;
-  --line: rgba(255, 255, 255, 0.24);
-}}
-* {{
-  box-sizing: border-box;
-}}
-body {{
-  background:
-    radial-gradient(circle at top left, #2b2b31 0%, transparent 45%),
-    radial-gradient(circle at bottom right, #141417 0%, transparent 40%),
-    var(--bg);
-  color: var(--text);
-  font-family: "Helvetica Neue", Helvetica, Arial, sans-serif;
-  margin: 0;
-  min-height: 100vh;
-}}
-.record-list-page {{
-  align-items: stretch;
-  display: flex;
-  justify-content: center;
-  min-height: 100vh;
-  padding: clamp(16px, 3vw, 36px);
-}}
-.record-list-panel {{
-  background: var(--panel);
-  border: 1px solid var(--line);
-  border-radius: 16px;
-  box-shadow: 0 22px 48px rgba(0, 0, 0, 0.35);
-  overflow: hidden;
-  width: min(1080px, 100%);
-}}
-.record-list-header {{
-  border-bottom: 1px solid var(--line);
-  padding: clamp(16px, 2.8vw, 26px);
-  text-align: center;
-}}
-.record-list-header h1 {{
-  font-size: clamp(20px, 3vw, 30px);
-  font-weight: 200;
-  letter-spacing: 0.14em;
-  margin: 0;
-  text-transform: uppercase;
-}}
-.record-list {{
-  list-style: none;
-  margin: 0;
-  max-height: calc(100vh - 180px);
-  overflow: auto;
-  padding: 18px clamp(16px, 2.5vw, 30px) 28px;
-}}
-.record-list li {{
-  color: var(--text);
-  font-size: clamp(12px, 1.15vw, 16px);
-  line-height: 1.5;
-  padding: 7px 0;
-  transition: color 0.2s ease;
-}}
-.record-list .record-item {{
-  color: var(--text);
-}}
-.record-list .record-item a {{
-  color: inherit;
-  display: block;
-  text-decoration: none;
-}}
-.record-list .record-item:hover,
-.record-list .record-item a:hover,
-.record-list .record-item a:focus-visible {{
-  color: var(--accent);
-}}
-.record-list .section-heading {{
-  font-size: clamp(13px, 1.4vw, 18px);
-  letter-spacing: 0.06em;
-  padding: 4px 0;
-  text-align: center;
-  text-transform: uppercase;
-}}
-.record-list .section-heading strong {{
-  font-weight: 400;
-}}
-.record-list .meta {{
-  color: var(--muted);
-  font-size: clamp(12px, 1.1vw, 15px);
-  margin: 0;
-  padding: 2px 0;
-  text-align: center;
-}}
-.record-list .divider {{
-  border-top: 1px solid var(--line);
-  height: 0;
-  margin: 10px auto 12px;
-  padding: 0;
-  width: min(460px, 100%);
-}}
-.record-list .spacer {{
-  height: 12px;
-  padding: 0;
-}}
-@media(max-width: 768px) {{
-  .record-list {{
-    max-height: none;
-  }}
-}}
-@media (hover: none) {{
-  .record-list .record-item:hover,
-  .record-list .record-item a:hover {{
-    color: var(--text);
-  }}
-}}
-@media (prefers-reduced-motion: reduce) {{
-  .record-list li {{
-    transition: none;
-  }}
-}}
-</style>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Record List | Herb Adis</title>
+    <link rel="icon" href="assets/images/icons/recordList64.png">
+    <link rel="stylesheet" href="css/records.css">
 </head>
-<body>
-<main class="record-list-page">
-  <section class="record-list-panel" aria-label="Record collection">
-    <header class="record-list-header">
-      <h1>Record List</h1>
+<body id="top" tabindex="-1">
+<main>
+    <header>
+        <a href="index.html">Herb Adis</a>
+        <h1>Record List</h1>
+        <p>Synced: {html.escape(synced)} &middot; {total} records</p>
+        <nav id="formats" aria-label="Jump to format" tabindex="-1">{' '.join(links)}</nav>
     </header>
-    <ul class="record-list">
-{list_body}
-    </ul>
-  </section>
+{content}
 </main>
 </body>
 </html>
 """
+
+
+def render_collection(releases: list[dict]) -> str:
+    groups = defaultdict(list)
+    items = [normalize_release(release) for release in releases]
+    items.sort(key=lambda item: (item["artist"].casefold(), item["title"].casefold()))
+    for item in items:
+        groups[item["bucket"]].append((list_line(item), item["discogs_url"]))
+    synced = dt.date.today().strftime("%B %d, %Y")
+    return render_html(synced, groups)
 
 
 def main() -> int:
@@ -431,7 +311,6 @@ def main() -> int:
     try:
         if args.input_json:
             releases = load_releases_from_json(args.input_json)
-            username = args.username or "discogs-user"
         else:
             if not args.username:
                 print("error: --username is required unless --input-json is used", file=sys.stderr)
@@ -439,14 +318,13 @@ def main() -> int:
             releases = fetch_collection_releases(
                 username=args.username,
                 folder_id=args.folder_id,
-                token=args.token,
+                token=getpass.getpass("Discogs token: ") if args.token == "" else args.token,
                 user_agent=args.user_agent,
                 per_page=args.per_page,
                 sleep_seconds=args.sleep_seconds,
             )
-            username = args.username
 
-        html_output = render_html(username=username, folder_id=args.folder_id, releases=releases)
+        html_output = render_collection(releases)
         with open(args.output, "w", encoding="utf-8") as handle:
             handle.write(html_output)
     except RuntimeError as exc:
