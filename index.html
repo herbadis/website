@@ -21,13 +21,12 @@
             min-height: 100svh;
             display: grid;
             place-items: center;
-            background: #1d1d1f;
+            background: #000 url("assets/images/photos/videoPoster.jpg") center / cover no-repeat;
             color: white;
             font: 200 1rem/1.25 "Helvetica Neue", Helvetica, sans-serif;
         }
 
         video {
-            display: none;
             position: fixed;
             inset: 0;
             width: 100%;
@@ -36,8 +35,18 @@
             pointer-events: none;
         }
 
+        body::before {
+            content: "";
+            position: fixed;
+            inset: 0;
+            z-index: 1;
+            pointer-events: none;
+            background: rgb(0 0 0 / 30%);
+        }
+
         main {
             position: relative;
+            z-index: 2;
             display: grid;
             justify-items: center;
             gap: 0.75rem;
@@ -53,18 +62,12 @@
             text-transform: uppercase;
         }
 
-        .portrait {
-            width: min(70vw, 336px);
-            height: auto;
-            border-radius: 10px;
-        }
-
         a {
             color: inherit;
             text-decoration: none;
         }
 
-        a:focus-visible {
+        :focus-visible {
             outline: 2px solid currentColor;
             outline-offset: 4px;
         }
@@ -96,33 +99,19 @@
             }
         }
 
-        @media (min-width: 769px) {
-            .portrait {
-                display: none;
-            }
-
-            body {
-                background: #000 url("assets/images/photos/videoPoster.jpg") center / cover no-repeat;
-            }
-
-            body::before {
-                content: "";
-                position: fixed;
-                inset: 0;
-                z-index: 1;
-                pointer-events: none;
-                background: rgb(0 0 0 / 30%);
-            }
-
-            main {
-                z-index: 2;
-            }
-        }
-
-        @media (min-width: 769px) and (prefers-reduced-motion: no-preference) {
-            video {
-                display: block;
-            }
+        button {
+            position: absolute;
+            top: 100%;
+            left: 50%;
+            transform: translateX(-50%);
+            white-space: nowrap;
+            font: 400 1rem/1.4 "Helvetica Neue", Helvetica, sans-serif;
+            color: white;
+            background: rgb(0 0 0 / 55%);
+            border: 1px solid rgb(255 255 255 / 60%);
+            border-radius: 24px;
+            padding: 10px 18px;
+            cursor: pointer;
         }
 
         @media (prefers-reduced-motion: no-preference) {
@@ -156,14 +145,12 @@
     </style>
 </head>
 <body>
-    <video aria-hidden="true" autoplay muted playsinline loop preload="none">
-        <source src="assets/videos/real.mp4" type="video/mp4"
-                media="(min-width: 769px) and (prefers-reduced-motion: no-preference)">
+    <video aria-hidden="true" muted playsinline loop preload="none">
+        <source media="(max-width: 768px)" src="assets/videos/mobile.mp4" type="video/mp4">
+        <source src="assets/videos/real.mp4" type="video/mp4">
     </video>
     <main>
         <h1>Herb Adis</h1>
-        <img class="portrait" src="assets/images/photos/herbAdis.jpeg" alt="Portrait of Herb Adis"
-             width="500" height="500" loading="lazy">
         <a class="email" href="mailto:herbjadis@gmail.com">herbjadis@gmail.com</a>
         <nav aria-label="Links">
             <a href="https://www.linkedin.com/pub/herb-adis/73/a37/9a5" target="_blank" rel="noopener noreferrer">
@@ -176,6 +163,40 @@
                 <img src="assets/images/icons/recordList64.png" alt="Record list">
             </a>
         </nav>
+        <button type="button" hidden>Play video</button>
     </main>
+    <script>
+        const video = document.querySelector("video");
+        const button = document.querySelector("button");
+        const motion = matchMedia("(prefers-reduced-motion: reduce)");
+
+        function showPoster() {
+            video.hidden = true;
+            button.hidden = false;
+        }
+
+        function play() {
+            button.hidden = true;
+            video.hidden = false;
+            video.muted = true;
+            video.play().catch(showPoster);
+        }
+
+        function syncMotion() {
+            if (motion.matches) {
+                video.pause();
+                showPoster();
+            } else {
+                play();
+            }
+        }
+
+        button.addEventListener("click", play);
+        video.addEventListener("pause", () => {
+            if (video.paused && video.currentTime > 0) showPoster();
+        });
+        motion.addEventListener("change", syncMotion);
+        syncMotion();
+    </script>
 </body>
 </html>

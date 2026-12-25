@@ -4,6 +4,13 @@ Two static pages, no build step. Preview from the repo root with
 `python3 -m http.server 8000 --bind 127.0.0.1`, then visit
 [localhost](http://127.0.0.1:8000/).
 
+## Background video
+
+The homepage selects `assets/videos/mobile.mp4` at widths up to 768px
+and `assets/videos/real.mp4` on wider screens. Both loop silently.
+With reduced motion or blocked autoplay, the poster stays visible and
+visitors can start the video manually. The record page uses no JavaScript.
+
 ## Refresh the record list
 
 Run from the repo root and enter the Discogs token at the hidden prompt.
